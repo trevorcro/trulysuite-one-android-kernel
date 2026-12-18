@@ -87,6 +87,10 @@ object TrulyNativeNotifications {
     private const val CALL_CHANNEL = "truly_calls"
     private const val CALL_CHANNEL_NAME = "Incoming calls"
     private const val CALL_CHANNEL_DESCRIPTION = "Truly calls ringing"
+
+    /** TrulyNotifications.callChannelSilentId / Name (truly_notifications). */
+    private const val QUIET_CALL_CHANNEL = "truly_calls_quiet"
+    private const val QUIET_CALL_CHANNEL_NAME = "Incoming calls (silenced)"
     private const val RINGTONE = "content://settings/system/ringtone"
     private val CALL_VIBRATION = longArrayOf(0, 1000, 1000, 1000)
 
@@ -152,7 +156,13 @@ object TrulyNativeNotifications {
                 if (from <= 0 || from == me) return
                 if (settled(context, callId)) return
                 if (!manager.areNotificationsEnabled()) return
-                ensureCallChannel(manager)
+                // Their calls silenced for a while (Decline's "Temporarily
+                // Silence Them", the user asked, 2026-12-18; the mute of
+                // "calls-u<id>", ChatNotifications.callsKey): shown, with
+                // Answer and Decline, but no ringtone, no vibration and no
+                // ring through Do Not Disturb. Unreadable: left to Dart.
+                val quiet = (mutedChats(context) ?: return).contains("calls-u$from")
+                if (quiet) ensureQuietCallChannel(manager) else ensureCallChannel(manager)
                 val video = extras.getString("video") == "true"
                 // An auto-redial try: rung in the caller's one notice, in
                 // place (2026-12-17), remembered so its end leaves it quiet.
@@ -165,12 +175,12 @@ object TrulyNativeNotifications {
                 // asked, 2026-11-12). With Do Not Disturb access it is lifted
                 // first, so this very notification shows who is calling and
                 // rings (the user saw a loud ring but not who, 2026-11-12).
-                val lifted = DndOverride.liftFor(context, from, DndOverride.CALL_MS)
-                manager.notify(id, callNotification(context, id, from, callId, video, redial))
+                val lifted = !quiet && DndOverride.liftFor(context, from, DndOverride.CALL_MS)
+                manager.notify(id, callNotification(context, id, from, callId, video, redial, quiet))
                 markShown(context, "c$callId")
                 // Without the access: the loud ring, with its own notification
                 // saying who, opening the call.
-                if (!lifted) {
+                if (!quiet && !lifted) {
                     DndOverride.ringCall(
                         context, from, labelOf(context, from),
                         if (video) "Truly video call" else "Truly voice call",
@@ -216,7 +226,15 @@ object TrulyNativeNotifications {
             .build()
     }
 
-    private fun callNotification(context: Context, id: Int, from: Long, callId: String, video: Boolean, redial: Boolean = false): Notification {
+    private fun callNotification(
+        context: Context,
+        id: Int,
+        from: Long,
+        callId: String,
+        video: Boolean,
+        redial: Boolean = false,
+        quiet: Boolean = false,
+    ): Notification {
         val open = "call:open:$from:$callId"
         val answer = "call:answer:$from:$callId"
         val decline = "call:decline:$from:$callId"
@@ -229,7 +247,7 @@ object TrulyNativeNotifications {
         actionExtras(answerIntent, id, answer, open)
         val answerTap = PendingIntent.getActivity(context, id * 16 + 1, answerIntent, immutable())
 
-        val builder = builder(context, CALL_CHANNEL)
+        val builder = builder(context, if (quiet) QUIET_CALL_CHANNEL else CALL_CHANNEL)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(labelOf(context, from))
             .setContentText(
@@ -239,16 +257,18 @@ object TrulyNativeNotifications {
             .setAutoCancel(false)
             .setOngoing(true)
             .setContentIntent(tap)
-            .setFullScreenIntent(tap, true)
             .setCategory(Notification.CATEGORY_CALL)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .addAction(Notification.Action.Builder(null as Icon?, "Decline", declineTap).build())
             .addAction(Notification.Action.Builder(null as Icon?, "Answer", answerTap).build())
+        // Silenced: no full screen over the lock screen, as
+        // showIncomingCall(silent: true).
+        if (!quiet) builder.setFullScreenIntent(tap, true)
         @Suppress("DEPRECATION")
-        builder.setPriority(Notification.PRIORITY_MAX)
+        builder.setPriority(if (quiet) Notification.PRIORITY_HIGH else Notification.PRIORITY_MAX)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             builder.setTimeoutAfter(CALL_TIMEOUT_MS)
-        } else {
+        } else if (!quiet) {
             @Suppress("DEPRECATION")
             builder.setSound(Uri.parse(RINGTONE), ringtoneAudio())
             @Suppress("DEPRECATION")
@@ -257,8 +277,23 @@ object TrulyNativeNotifications {
         val notification = builder.build()
         // The ringtone played until it stops, as showIncomingCall's
         // additionalFlags [4].
-        notification.flags = notification.flags or Notification.FLAG_INSISTENT
+        if (!quiet) notification.flags = notification.flags or Notification.FLAG_INSISTENT
         return notification
+    }
+
+    /** showIncomingCall(silent: true)'s channel: no sound, no vibration. */
+    private fun ensureQuietCallChannel(manager: NotificationManager) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        if (manager.getNotificationChannel(QUIET_CALL_CHANNEL) != null) return
+        val channel = NotificationChannel(
+            QUIET_CALL_CHANNEL, QUIET_CALL_CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH,
+        )
+        channel.description = "Truly calls from people you silenced, with no sound"
+        channel.setSound(null, null)
+        channel.enableVibration(false)
+        channel.enableLights(false)
+        channel.setShowBadge(true)
+        manager.createNotificationChannel(channel)
     }
 
     private fun ensureCallChannel(manager: NotificationManager) {
