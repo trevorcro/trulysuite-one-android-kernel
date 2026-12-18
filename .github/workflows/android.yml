@@ -1,0 +1,140 @@
+# Builds a Truly app's Android APK on a free GitHub-hosted Linux runner from
+# its ENCRYPTED Dart kernel (2026-12-18, the user: "YES" to building
+# Camera's APK on GitHub from its kernel repo as a first test). Copied into
+# each public kernel repo as .github/workflows/android.yml by
+# android_github_build.ps1, which also sets the secrets and starts it.
+#
+# The repo holds no Dart source: kernel/app.dill.gz.enc is the app, compiled
+# for Android on the user's PC (tools\apple\kernel.ps1, New-AppKernel
+# -platform android). use_kernel.sh opens it and patches Flutter to use it
+# instead of compiling; gen_snapshot then makes libapp.so as usual. The
+# Kotlin, Java and Gradle are public (the user: "DO NOT ENCRYPT OUR NATIVE
+# CODE"). What the run uploads is encrypted first (seal.sh): a public run's
+# artifacts can be downloaded by anyone signed in to GitHub.
+#
+# Secrets: TRULY_KERNEL_KEY (opens the kernel, seals the uploads),
+# ANDROID_KEYSTORE_BASE64 (the one Truly release keystore),
+# TRULY_KEYSTORE_PASSWORD, TRULY_KEY_ALIAS, TRULY_KEY_PASSWORD, and
+# GOOGLE_SERVICES_JSON_BASE64 for an app with Firebase (Truly One). The APK is
+# built as build_standalone_apk.ps1 builds it on the PC: arm64 only, not
+# obfuscated (build rule 8), the whole icon font.
+name: Android build
+
+on:
+  workflow_dispatch:
+    inputs:
+      folder:
+        description: The app's folder, e.g. TrulySuiteCamera
+        required: true
+        type: string
+      name:
+        description: The name in its files, e.g. Camera
+        required: true
+        type: string
+      build_number:
+        description: The build number (the Android versionCode)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  # Must be the PC's Flutter exactly: the kernel's format is tied to it.
+  FLUTTER_VERSION: '3.47.5'
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Prebuilt kernel
+        env:
+          TRULY_KERNEL_KEY: ${{ secrets.TRULY_KERNEL_KEY }}
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/use_kernel.sh"
+
+      # The app's android/gradle.properties names the PC's JDK folder
+      # (org.gradle.java.home): Gradle's user-home properties come before a
+      # project's, so the runner's JDK is named there instead.
+      - name: Gradle's JDK
+        run: |
+          mkdir -p "$HOME/.gradle"
+          echo "org.gradle.java.home=$JAVA_HOME" >> "$HOME/.gradle/gradle.properties"
+
+      - name: Release key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "No ANDROID_KEYSTORE_BASE64 secret."; exit 1; fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/truly-release.jks"
+          echo "TRULY_KEYSTORE_PATH=$RUNNER_TEMP/truly-release.jks" >> "$GITHUB_ENV"
+
+      # Firebase's google-services.json (Truly One's push), never in the
+      # public repo: a secret, set only for apps that have one on the PC.
+      - name: Firebase file
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          FOLDER: ${{ inputs.folder }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > "$GITHUB_WORKSPACE/$FOLDER/android/app/google-services.json"
+            echo "google-services.json written."
+          else
+            echo "No google-services.json for this app."
+          fi
+
+      - name: Packages
+        working-directory: ${{ inputs.folder }}
+        run: flutter pub get
+
+      - name: APK
+        working-directory: ${{ inputs.folder }}
+        env:
+          TRULY_KEYSTORE_PASSWORD: ${{ secrets.TRULY_KEYSTORE_PASSWORD }}
+          TRULY_KEY_ALIAS: ${{ secrets.TRULY_KEY_ALIAS }}
+          TRULY_KEY_PASSWORD: ${{ secrets.TRULY_KEY_PASSWORD }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          flutter build apk --release --no-pub --no-tree-shake-icons \
+            --target-platform android-arm64 --split-debug-info=build/debug-info \
+            --build-number "$BUILD_NUMBER"
+
+      - name: Collect
+        env:
+          FOLDER: ${{ inputs.folder }}
+          NAME: ${{ inputs.name }}
+        run: |
+          OUT="$GITHUB_WORKSPACE/out"
+          mkdir -p "$OUT"
+          cp "$GITHUB_WORKSPACE/$FOLDER/build/app/outputs/flutter-apk/app-release.apk" "$OUT/TrulySuite-$NAME-Android.apk"
+          if [ -d "$GITHUB_WORKSPACE/$FOLDER/build/debug-info" ]; then
+            cp -r "$GITHUB_WORKSPACE/$FOLDER/build/debug-info" "$OUT/debug-info"
+          fi
+          ls -la "$OUT"
+
+      # Encrypted before upload (tools\apple\seal.sh): opened on the PC.
+      - name: Seal
+        env:
+          TRULY_KERNEL_KEY: ${{ secrets.TRULY_KERNEL_KEY }}
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/seal.sh" "$GITHUB_WORKSPACE/out"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-${{ inputs.name }}
+          path: out/
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0

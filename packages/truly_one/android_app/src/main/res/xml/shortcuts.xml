@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Truly One's sharing shortcuts (the user asked, 2026-10-28): Yourself,
+     Truly Broadcast and the friends last chatted with, right in Android's
+     share sheet (Android 10 and up). Published at run time by
+     ShareShortcuts.kt with these categories; a share made to one comes to
+     MainActivity with the shortcut's id. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- A chat, or Yourself: whatever Truly One takes. -->
+    <share-target android:targetClass="com.trulysuite.friends.MainActivity">
+        <data android:mimeType="text/*" />
+        <data android:mimeType="image/*" />
+        <data android:mimeType="video/*" />
+        <data android:mimeType="audio/*" />
+        <data android:mimeType="application/*" />
+        <category android:name="com.trulysuite.friends.category.SHARE_CHAT" />
+    </share-target>
+    <!-- A broadcast: words, pictures and videos only. -->
+    <share-target android:targetClass="com.trulysuite.friends.MainActivity">
+        <data android:mimeType="text/plain" />
+        <data android:mimeType="image/*" />
+        <data android:mimeType="video/*" />
+        <category android:name="com.trulysuite.friends.category.SHARE_BROADCAST" />
+    </share-target>
+    <!-- Copy (the user asked, 2026-11-03): a picture or words copied to the
+         clipboard by truly_share_copy's CopyActivity, as "Copy · Truly" in
+         the app row does; this one with its own icon, the Truly "t" with a
+         copy badge. -->
+    <share-target android:targetClass="org.unifiedhub.truly_share_copy.CopyActivity">
+        <data android:mimeType="text/plain" />
+        <data android:mimeType="image/*" />
+        <category android:name="com.trulysuite.friends.category.SHARE_COPY" />
+    </share-target>
+</shortcuts>

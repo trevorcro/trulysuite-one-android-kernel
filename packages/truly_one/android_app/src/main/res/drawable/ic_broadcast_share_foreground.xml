@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's own foreground with the megaphone badge at its lower right,
+     inside the part of an adaptive icon that always shows (2026-10-28). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <inset
+            android:drawable="@drawable/ic_launcher_foreground"
+            android:inset="16%" />
+    </item>
+    <item>
+        <inset
+            android:drawable="@drawable/ic_broadcast_badge"
+            android:insetLeft="50%"
+            android:insetTop="50%"
+            android:insetRight="26%"
+            android:insetBottom="26%" />
+    </item>
+</layer-list>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 7.x (no adaptive icons): the app's icon with the megaphone
+     badge at its lower right (2026-10-28). Sizes in dp, not fractions:
+     an inset's fractions are Android 8 and up. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@mipmap/ic_launcher" />
+    <item
+        android:width="20dp"
+        android:height="20dp"
+        android:gravity="bottom|end"
+        android:drawable="@drawable/ic_broadcast_badge" />
+</layer-list>
