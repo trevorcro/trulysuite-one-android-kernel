@@ -453,6 +453,10 @@ object TrulyNativeNotifications {
 
     /** ChatNotifications.wordsOf, word for word. */
     private fun wordsOf(m: JSONObject): String {
+        // A Throttling release's one alert (2026-12-21): its newest line
+        // says how many came together (ChatNotifications.batchWords).
+        val batch = m.optInt("batch", 0)
+        if (batch > 1) return "$batch new messages"
         if (m.opt("hidden") == true) return "Sent a Guarantee read message"
         val body = text(m, "body").trim()
         // Locked words are never shown: no previews (2026-11-03, E2E-PLAN.md).
