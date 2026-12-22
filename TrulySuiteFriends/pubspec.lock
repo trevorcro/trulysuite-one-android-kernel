@@ -1861,6 +1861,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  truly_data_channel:
+    dependency: transitive
+    description:
+      path: "../packages/truly_data_channel"
+      relative: true
+    source: path
+    version: "0.1.0"
   truly_device:
     dependency: transitive
     description:
