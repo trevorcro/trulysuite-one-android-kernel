@@ -3,10 +3,11 @@
      Truly Broadcast and the friends last chatted with, right in Android's
      share sheet (Android 10 and up). Published at run time by
      ShareShortcuts.kt with these categories; a share made to one comes to
-     MainActivity with the shortcut's id. -->
+     truly_share_receive's ShareReceiveActivity (since 2026-12-22) with the
+     shortcut's id, which it hands on to Dart (SharedIn.shortcutId). -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- A chat, or Yourself: whatever Truly One takes. -->
-    <share-target android:targetClass="com.trulysuite.friends.MainActivity">
+    <share-target android:targetClass="org.unifiedhub.truly_share_receive.ShareReceiveActivity">
         <data android:mimeType="text/*" />
         <data android:mimeType="image/*" />
         <data android:mimeType="video/*" />
@@ -15,7 +16,7 @@
         <category android:name="com.trulysuite.friends.category.SHARE_CHAT" />
     </share-target>
     <!-- A broadcast: words, pictures and videos only. -->
-    <share-target android:targetClass="com.trulysuite.friends.MainActivity">
+    <share-target android:targetClass="org.unifiedhub.truly_share_receive.ShareReceiveActivity">
         <data android:mimeType="text/plain" />
         <data android:mimeType="image/*" />
         <data android:mimeType="video/*" />

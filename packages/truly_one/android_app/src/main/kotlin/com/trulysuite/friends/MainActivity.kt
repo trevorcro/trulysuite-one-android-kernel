@@ -12,7 +12,6 @@ import android.util.Log
 import android.util.Rational
 import android.view.WindowManager
 import androidx.annotation.RequiresApi
-import androidx.core.content.pm.ShortcutManagerCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -32,15 +31,9 @@ import io.flutter.plugin.common.MethodChannel
  * `overLockScreen`), so the app is never left open over the lock screen.
  */
 class MainActivity : FlutterActivity() {
-    /**
-     * Where the share just received was aimed (the user asked, 2026-10-28:
-     * friends and Truly Broadcast right in Android's share sheet): a sharing
-     * shortcut's id, or [ShareShortcuts.BROADCAST_ID] when shared to the
-     * "Truly Broadcast" entry (the ShareToBroadcast alias); null when Truly
-     * One itself was picked. Noted before receive_sharing_intent hands the
-     * share to Dart, which asks for it once ("takeShareTarget").
-     */
-    private var shareTarget: String? = null
+    // A share comes through truly_share_receive's ShareReceiveActivity since
+    // 2026-12-22, which hands Dart where it was aimed (the sharing
+    // shortcut's id, the ShareToBroadcast alias): nothing noted here.
 
     /** A shortcut tapped on the app icon's long-press, until Dart takes it. */
     private var openShortcut: String? = null
@@ -177,16 +170,8 @@ class MainActivity : FlutterActivity() {
 
     private fun noteShare(intent: Intent?) {
         if (intent == null) return
-        when (intent.action) {
-            Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE -> {
-                shareTarget =
-                    if (intent.component?.className?.endsWith(".ShareToBroadcast") == true) {
-                        ShareShortcuts.BROADCAST_ID
-                    } else {
-                        intent.getStringExtra(ShortcutManagerCompat.EXTRA_SHORTCUT_ID)
-                    }
-            }
-            ShareShortcuts.OPEN_ACTION -> openShortcut = intent.getStringExtra(ShareShortcuts.EXTRA_ID)
+        if (intent.action == ShareShortcuts.OPEN_ACTION) {
+            openShortcut = intent.getStringExtra(ShareShortcuts.EXTRA_ID)
         }
         if (isLink(intent)) openLink = intent.dataString
     }
@@ -231,10 +216,6 @@ class MainActivity : FlutterActivity() {
                             // None there.
                         }
                         result.success(null)
-                    }
-                    "takeShareTarget" -> {
-                        result.success(shareTarget)
-                        shareTarget = null
                     }
                     "takeOpen" -> {
                         result.success(openShortcut)
