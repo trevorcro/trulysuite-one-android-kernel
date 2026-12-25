@@ -34,10 +34,10 @@ import java.io.File
  *    words of ChatNotifications.wordsOf.
  *
  * Taps go through flutter_local_notifications exactly as its own do: the
- * same intents (SELECT_NOTIFICATION, SELECT_FOREGROUND_NOTIFICATION, its
- * ActionBroadcastReceiver for Decline) with the same extras, so the app's
- * TrulyNotifications.onTap (main.dart _openChatFrom) and backgroundTap
- * (Decline) hear them as before, the app closed or open.
+ * same intents (SELECT_NOTIFICATION, and SELECT_FOREGROUND_NOTIFICATION for
+ * Answer and, since 2026-12-25, Decline, which opens the app and its menu)
+ * with the same extras, so the app's TrulyNotifications.onTap (main.dart
+ * _openChatFrom) hears them as before, the app closed or open.
  *
  * What the Dart side keeps in the phone's preferences is read from
  * FlutterSharedPreferences (shared_preferences' file, keys "flutter.<key>",
@@ -47,12 +47,9 @@ import java.io.File
  * here, and the Dart handler shows it as before.
  */
 object TrulyNativeNotifications {
-    // flutter_local_notifications 19.5.0's own names (FlutterLocalNotificationsPlugin,
-    // ActionBroadcastReceiver).
+    // flutter_local_notifications 19.5.0's own names (FlutterLocalNotificationsPlugin).
     private const val SELECT_NOTIFICATION = "SELECT_NOTIFICATION"
     private const val SELECT_FOREGROUND_NOTIFICATION = "SELECT_FOREGROUND_NOTIFICATION"
-    private const val ACTION_RECEIVER = "com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver"
-    private const val ACTION_TAPPED = "$ACTION_RECEIVER.ACTION_TAPPED"
     private const val PAYLOAD = "payload"
     private const val NOTIFICATION_ID = "notificationId"
     private const val NOTIFICATION_TAG = "notificationTag"
@@ -135,7 +132,7 @@ object TrulyNativeNotifications {
             "end" -> {
                 settle(context, callId, "done")
                 // A hammer call's retry (2026-12-17): its one notice for the
-                // caller stays, quiet, "Trevor is hammer calling you 5
+                // caller stays, quiet, "Trevor set hammer call to 4 more
                 // times", updated in place by the next try.
                 val redialFrom = prefs(context).getLong(REDIAL_PREFIX + callId, 0L)
                 if (redialFrom > 0) {
@@ -207,18 +204,22 @@ object TrulyNativeNotifications {
     /** The one notice of a caller's auto-redial tries (TrulyCallAlerts.redialNotificationId). */
     fun redialNotificationId(from: Long): Int = callNotificationId("redial:$from")
 
-    /** CallSignal.hammerOf: the number a hammer call's retry carries in its call id. */
-    private val HAMMER = Regex("-h([1-9][0-9]?)$")
+    /** CallSignal.hammerLeftOf: how many more tries come after this one, in its call id. */
+    private val HAMMER_LEFT = Regex("-l([0-9]{1,2})-h[1-9][0-9]?$")
 
     /**
-     * "Trevor is hammer calling you 5 times" (TrulyCallAlerts.redialWords;
-     * the user, 2026-12-25): the words of a retry, call [callId].
+     * "Trevor set hammer call to 4 more times" (CallSignal.hammerWords; the
+     * user, 2026-12-25: "the key is how many MORE times are left in the
+     * hammering"): the words of a retry, call [callId].
      */
     private fun redialWords(context: Context, from: Long, callId: String): String {
-        val name = labelOf(context, from)
-        val times = HAMMER.find(callId)?.groupValues?.get(1)?.toIntOrNull()
-            ?: return "$name is hammer calling you"
-        return "$name is hammer calling you $times ${if (times == 1) "time" else "times"}"
+        val set = "${labelOf(context, from)} set hammer call"
+        return when (val left = HAMMER_LEFT.find(callId)?.groupValues?.get(1)?.toIntOrNull()) {
+            null -> set
+            0 -> "$set: this is the last time"
+            1 -> "$set to 1 more time"
+            else -> "$set to $left more times"
+        }
     }
 
     /** A redial try that stopped ringing: the quiet notice, opening their chat. */
@@ -256,9 +257,12 @@ object TrulyNativeNotifications {
         val decline = "call:decline:$from:$callId"
         val tap = contentIntent(context, id, open)
         // flutter_local_notifications' request codes for actions: id * 16 on.
-        val declineIntent = Intent().setClassName(context, ACTION_RECEIVER).setAction(ACTION_TAPPED)
+        // Decline opens the app, as Answer does (showIncomingCall's
+        // showsUserInterface, 2026-12-25): the call screen then shows
+        // Decline's choices (TrulyCallAlerts.opened).
+        val declineIntent = launchIntent(context, SELECT_FOREGROUND_NOTIFICATION)
         actionExtras(declineIntent, id, decline, open)
-        val declineTap = PendingIntent.getBroadcast(context, id * 16, declineIntent, immutable())
+        val declineTap = PendingIntent.getActivity(context, id * 16, declineIntent, immutable())
         val answerIntent = launchIntent(context, SELECT_FOREGROUND_NOTIFICATION)
         actionExtras(answerIntent, id, answer, open)
         val answerTap = PendingIntent.getActivity(context, id * 16 + 1, answerIntent, immutable())
