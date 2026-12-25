@@ -134,15 +134,15 @@ object TrulyNativeNotifications {
         when (extras.getString("event")) {
             "end" -> {
                 settle(context, callId, "done")
-                // An auto-redial try (2026-12-17): its one notice for the
-                // caller stays, quiet, "Trevor is calling you · auto-redial
-                // on", updated in place by the next try.
+                // A hammer call's retry (2026-12-17): its one notice for the
+                // caller stays, quiet, "Trevor is hammer calling you 5
+                // times", updated in place by the next try.
                 val redialFrom = prefs(context).getLong(REDIAL_PREFIX + callId, 0L)
                 if (redialFrom > 0) {
                     prefs(context).edit().remove(REDIAL_PREFIX + callId).apply()
                     val notice = redialNotificationId(redialFrom)
                     manager.cancel(notice)
-                    manager.notify(notice, redialNotice(context, manager, notice, redialFrom))
+                    manager.notify(notice, redialNotice(context, manager, notice, redialFrom, callId))
                 } else {
                     manager.cancel(id)
                 }
@@ -207,18 +207,34 @@ object TrulyNativeNotifications {
     /** The one notice of a caller's auto-redial tries (TrulyCallAlerts.redialNotificationId). */
     fun redialNotificationId(from: Long): Int = callNotificationId("redial:$from")
 
-    /** "Trevor is calling you · auto-redial on": the words of a redial try. */
-    private fun redialWords(context: Context, from: Long): String =
-        "${labelOf(context, from)} is calling you · auto-redial on"
+    /** CallSignal.hammerOf: the number a hammer call's retry carries in its call id. */
+    private val HAMMER = Regex("-h([1-9][0-9]?)$")
+
+    /**
+     * "Trevor is hammer calling you 5 times" (TrulyCallAlerts.redialWords;
+     * the user, 2026-12-25): the words of a retry, call [callId].
+     */
+    private fun redialWords(context: Context, from: Long, callId: String): String {
+        val name = labelOf(context, from)
+        val times = HAMMER.find(callId)?.groupValues?.get(1)?.toIntOrNull()
+            ?: return "$name is hammer calling you"
+        return "$name is hammer calling you $times ${if (times == 1) "time" else "times"}"
+    }
 
     /** A redial try that stopped ringing: the quiet notice, opening their chat. */
-    private fun redialNotice(context: Context, manager: NotificationManager, id: Int, from: Long): Notification {
+    private fun redialNotice(
+        context: Context,
+        manager: NotificationManager,
+        id: Int,
+        from: Long,
+        callId: String,
+    ): Notification {
         val channel = "${CHAT_CHANNEL}_silent"
         ensureChatChannel(manager, channel, true)
         return builder(context, channel)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(labelOf(context, from))
-            .setContentText(redialWords(context, from))
+            .setContentText(redialWords(context, from, callId))
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(contentIntent(context, id, "chat:$from"))
@@ -251,7 +267,7 @@ object TrulyNativeNotifications {
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(labelOf(context, from))
             .setContentText(
-                if (redial) redialWords(context, from)
+                if (redial) redialWords(context, from, callId)
                 else if (video) "Truly video call" else "Truly voice call",
             )
             .setAutoCancel(false)
