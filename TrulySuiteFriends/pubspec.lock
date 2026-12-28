@@ -2048,6 +2048,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  truly_ios_calls:
+    dependency: transitive
+    description:
+      path: "../packages/truly_ios_calls"
+      relative: true
+    source: path
+    version: "0.1.0"
   truly_kept_files:
     dependency: transitive
     description:
@@ -2185,6 +2192,13 @@ packages:
     dependency: transitive
     description:
       path: "../packages/truly_photo_editor"
+      relative: true
+    source: path
+    version: "0.1.0"
+  truly_photo_panel:
+    dependency: transitive
+    description:
+      path: "../packages/truly_photo_panel"
       relative: true
     source: path
     version: "0.1.0"

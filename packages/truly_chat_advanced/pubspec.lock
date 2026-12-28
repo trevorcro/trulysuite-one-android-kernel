@@ -1695,7 +1695,7 @@ packages:
     source: path
     version: "0.1.0"
   truly_folder_access:
-    dependency: transitive
+    dependency: "direct main"
     description:
       path: "../truly_folder_access"
       relative: true
@@ -1712,6 +1712,13 @@ packages:
     dependency: transitive
     description:
       path: "../truly_friends"
+      relative: true
+    source: path
+    version: "0.1.0"
+  truly_ios_calls:
+    dependency: "direct main"
+    description:
+      path: "../truly_ios_calls"
       relative: true
     source: path
     version: "0.1.0"
@@ -1761,6 +1768,13 @@ packages:
     dependency: "direct main"
     description:
       path: "../truly_photo_editor"
+      relative: true
+    source: path
+    version: "0.1.0"
+  truly_photo_panel:
+    dependency: "direct main"
+    description:
+      path: "../truly_photo_panel"
       relative: true
     source: path
     version: "0.1.0"
