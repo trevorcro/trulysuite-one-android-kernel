@@ -571,7 +571,23 @@
 /// Stop recording video
 - (void)stopRecordingVideo:(nonnull void (^)(NSNumber * _Nullable, FlutterError * _Nullable))completion {
   if (_videoController.isRecording) {
-    [_videoController stopRecordingVideo:completion];
+    // TRULY PATCH (2026-12-31): the app is being left (Home): a moment more
+    // to finish the file. iOS breaks off a video still open in the background.
+    UIApplication *app = [UIApplication sharedApplication];
+    __block UIBackgroundTaskIdentifier more = UIBackgroundTaskInvalid;
+    void (^enough)(void) = ^{
+      dispatch_async(dispatch_get_main_queue(), ^{
+        if (more != UIBackgroundTaskInvalid) {
+          [app endBackgroundTask:more];
+          more = UIBackgroundTaskInvalid;
+        }
+      });
+    };
+    more = [app beginBackgroundTaskWithName:@"finish video" expirationHandler:enough];
+    [_videoController stopRecordingVideo:^(NSNumber *done, FlutterError *error) {
+      completion(done, error);
+      enough();
+    }];
   } else {
     completion(@(NO), [FlutterError errorWithCode:@"VIDEO_ERROR" message:@"video is not recording" details:@""]);
   }

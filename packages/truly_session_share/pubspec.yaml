@@ -32,6 +32,10 @@ dependencies:
     path: ../truly_contacts_write
   truly_ui:
     path: ../truly_ui
+  # Whether the contacts may be read, and the way to its settings; asks for
+  # nothing by itself.
+  truly_permissions:
+    path: ../truly_permissions
   # Every frame of a session locked end to end (the user asked, 2026-11-14).
   truly_e2e:
     path: ../truly_e2e
