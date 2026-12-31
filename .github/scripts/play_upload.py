@@ -305,6 +305,9 @@ def main():
                     media_body=MediaFileUpload(p, mimetype="image/png")).execute()
             print(f"  images {kind}: {len(paths)} uploaded")
 
+    def short(e):
+        return " ".join(e.content.decode("utf-8", "replace").split())[:300]
+
     edit_id = None
     try:
         edit_id = edits.insert(packageName=pkg, body={}).execute(num_retries=RETRIES)["id"]
@@ -333,9 +336,6 @@ def main():
                 edits.commit(packageName=pkg, editId=edit_id).execute()
             print(f"COMMITTED edit {edit_id} (graphics only)")
             return 0
-
-        def short(e):
-            return " ".join(e.content.decode("utf-8", "replace").split())[:300]
 
         def release(eid, statuses):
             """The bundle into edit eid, then on each track at statuses[t].

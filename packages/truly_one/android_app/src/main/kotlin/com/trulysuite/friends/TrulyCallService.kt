@@ -252,7 +252,8 @@ class TrulyCallService : Service() {
         )
         val words = call.status.ifBlank { if (call.video) "Truly video call" else "Truly call" }
         val builder = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_truly_note)
+            .setColor(TrulyNativeNotifications.LOGO_COLOUR)
             .setContentTitle(call.name)
             .setContentText(words)
             .setContentIntent(open)

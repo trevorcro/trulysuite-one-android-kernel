@@ -23,8 +23,19 @@ def share_file(group, path)
   group.files.find { |f| f.real_path.to_s == path } || group.new_reference(path)
 end
 
-# ios_dir: the app's ios folder. app_id: its bundle id.
-def add_share_extension(ios_dir, app_id)
+# Signs [path]'s entitlements for the App Group too; made when there are none.
+def share_group(path, group)
+  key = 'com.apple.security.application-groups'
+  held = File.exist?(path) ? Xcodeproj::Plist.read_from_path(path) : {}
+  held[key] = ((held[key] || []) + [group]).uniq
+  Xcodeproj::Plist.write_to_path(held, path)
+end
+
+# ios_dir: the app's ios folder. app_id: its bundle id. group: the App Group files
+# are left in (Mail; Info.plist's TrulyShareGroup), which has to be registered at
+# Apple and turned on for both App IDs, else the archive is refused; put into both
+# targets' entitlements here, in the runner's checkout only.
+def add_share_extension(ios_dir, app_id, group: nil)
   project = Xcodeproj::Project.open(File.join(ios_dir, 'Runner.xcodeproj'))
   runner = project.targets.find { |t| t.name == 'Runner' }
   abort 'add_share_extension.rb: no Runner target' unless runner
@@ -37,11 +48,11 @@ def add_share_extension(ios_dir, app_id)
   end
   extensions_group = project.main_group.children.find { |g| g.display_name == 'extensions' } ||
                      project.main_group.new_group('extensions', 'extensions')
-  group = extensions_group.children.find { |g| g.display_name == SHARE_NAME } ||
+  folder = extensions_group.children.find { |g| g.display_name == SHARE_NAME } ||
           extensions_group.new_group(SHARE_NAME, SHARE_NAME)
-  swift_ref = share_file(group, swift)
-  share_file(group, File.join(own, 'Info.plist'))
-  xcconfig_ref = share_file(group, File.join(own, "#{SHARE_NAME}.xcconfig"))
+  swift_ref = share_file(folder, swift)
+  share_file(folder, File.join(own, 'Info.plist'))
+  xcconfig_ref = share_file(folder, File.join(own, "#{SHARE_NAME}.xcconfig"))
 
   # The target
   ext = project.targets.find { |t| t.name == SHARE_NAME } ||
@@ -61,6 +72,11 @@ def add_share_extension(ios_dir, app_id)
     configs.build_configurations << copy
   end
 
+  if group
+    share_group(File.join(ios_dir, 'Runner', 'Runner.entitlements'), group)
+    share_group(File.join(own, "#{SHARE_NAME}.entitlements"), group)
+  end
+
   ext.build_configurations.each do |config|
     config.base_configuration_reference = xcconfig_ref
     s = config.build_settings
@@ -68,6 +84,9 @@ def add_share_extension(ios_dir, app_id)
     s['PRODUCT_NAME'] = '$(TARGET_NAME)'
     s['INFOPLIST_FILE'] = "extensions/#{SHARE_NAME}/Info.plist"
     s['GENERATE_INFOPLIST_FILE'] = 'NO'
+    if group
+      s['CODE_SIGN_ENTITLEMENTS'] = "extensions/#{SHARE_NAME}/#{SHARE_NAME}.entitlements"
+    end
     s['CODE_SIGN_STYLE'] = 'Automatic'
     s['IPHONEOS_DEPLOYMENT_TARGET'] = SHARE_IOS
     s['SWIFT_VERSION'] = '5.0'

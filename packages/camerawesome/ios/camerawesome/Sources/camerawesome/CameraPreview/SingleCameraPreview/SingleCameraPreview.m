@@ -524,7 +524,15 @@
   AVCapturePhotoSettings *settings = [AVCapturePhotoSettings photoSettings];
   [settings setFlashMode:_flashMode];
   [settings setHighResolutionPhotoEnabled:YES];
-  
+  // TRULY PATCH (2026-12-31): no shutter sound, which was loud and stopped
+  // the music for a moment. Some iPhones (those sold in Japan, for one) must
+  // make it: they say it cannot be turned off, and asking anyway would crash.
+  if (@available(iOS 18.0, *)) {
+    if (_capturePhotoOutput.isShutterSoundSuppressionSupported) {
+      settings.shutterSoundSuppressionEnabled = YES;
+    }
+  }
+
   [_capturePhotoOutput capturePhotoWithSettings:settings
                                        delegate:cameraPicture];
   
@@ -637,10 +645,19 @@
   NSError *problem = nil;
   // The speaker, not the earpiece; Bluetooth headphones keep their music
   // quality, and the phone's own microphone records.
-  [sound setCategory:AVAudioSessionCategoryPlayAndRecord
-                mode:AVAudioSessionModeVideoRecording
-             options:AVAudioSessionCategoryOptionMixWithOthers | AVAudioSessionCategoryOptionDefaultToSpeaker | AVAudioSessionCategoryOptionAllowBluetoothA2DP
-               error:&problem];
+  AVAudioSessionCategoryOptions wanted = AVAudioSessionCategoryOptionMixWithOthers | AVAudioSessionCategoryOptionDefaultToSpeaker | AVAudioSessionCategoryOptionAllowBluetoothA2DP;
+  // Only when it is not so already. Set again while the microphone is open,
+  // iOS puts the category on first and the mixing after it, and in between
+  // stops the music for good (the iPhone's own log, 2026-12-31).
+  BOOL already = [sound.category isEqualToString:AVAudioSessionCategoryPlayAndRecord]
+      && [sound.mode isEqualToString:AVAudioSessionModeVideoRecording]
+      && (sound.categoryOptions & wanted) == wanted;
+  if (!already) {
+    [sound setCategory:AVAudioSessionCategoryPlayAndRecord
+                  mode:AVAudioSessionModeVideoRecording
+               options:wanted
+                 error:&problem];
+  }
   if (problem == nil) {
     [sound setActive:YES error:&problem];
   }

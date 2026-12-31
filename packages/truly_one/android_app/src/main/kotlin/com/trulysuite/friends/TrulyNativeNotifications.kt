@@ -233,7 +233,7 @@ object TrulyNativeNotifications {
         val channel = "${CHAT_CHANNEL}_silent"
         ensureChatChannel(manager, channel, true)
         return builder(context, channel)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_truly_note)
             .setContentTitle(labelOf(context, from))
             .setContentText(redialWords(context, from, callId))
             .setAutoCancel(true)
@@ -268,7 +268,7 @@ object TrulyNativeNotifications {
         val answerTap = PendingIntent.getActivity(context, id * 16 + 1, answerIntent, immutable())
 
         val builder = builder(context, if (quiet) QUIET_CALL_CHANNEL else CALL_CHANNEL)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_truly_note)
             .setContentTitle(labelOf(context, from))
             .setContentText(
                 if (redial) redialWords(context, from, callId)
@@ -410,7 +410,7 @@ object TrulyNativeNotifications {
         ensureChatChannel(manager, channel, silent)
         val id = (100000L + from % 900000L).toInt()
         val builder = builder(context, channel)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_truly_note)
             .setContentTitle(labelOf(context, from))
             .setContentText(wordsOf(m))
             .setAutoCancel(true)
@@ -602,13 +602,18 @@ object TrulyNativeNotifications {
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    private fun builder(context: Context, channel: String): Notification.Builder =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    /** The logo's pink, for the small icon (truly_one_app.dart's _logoColour). */
+    const val LOGO_COLOUR = 0xFFD61FDB.toInt()
+
+    private fun builder(context: Context, channel: String): Notification.Builder {
+        val made = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(context, channel)
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(context)
         }
+        return made.setColor(LOGO_COLOUR)
+    }
 
     /** flutter_local_notifications' getLaunchIntent: the launcher's intent, its action set. */
     private fun launchIntent(context: Context, action: String): Intent {

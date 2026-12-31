@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Truly One's notification icon: the logo's t and its dot, in one colour.
+     Android keeps only the shape of a notification's small icon, so the
+     launcher icon came out as a plain square (the user, 2026-12-31: "Use
+     truly one logo"). Drawn over ic_launcher_foreground, 432 across. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="268"
+    android:viewportHeight="268">
+    <group
+        android:translateX="-82"
+        android:translateY="-75.5">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M187.5,112.5a29,29 0,1 0,58 0a29,29 0,1 0,-58 0z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M193.5,167L240,150L240,188.5L297,188.5L297,208.5L240,208.5L240,268Q240,300 272,300L303,300Q284,335 240,335Q193.5,335 193.5,290L193.5,208.5Q155,208.5 130,198.5Q155,188.5 193.5,188.5z" />
+    </group>
+</vector>
