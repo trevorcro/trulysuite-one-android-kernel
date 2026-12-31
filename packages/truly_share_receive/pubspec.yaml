@@ -10,6 +10,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # OwnLinks: an iPhone app's own links.
+  truly_ui:
+    path: ../truly_ui
 
 dev_dependencies:
   flutter_lints: ^4.0.0
