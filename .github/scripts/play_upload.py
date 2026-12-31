@@ -31,6 +31,8 @@ Truly One's build 119 went to internal and alpha through it.
             build_standalone_apk.ps1 (2026-12-18: the GitHub Android runs,
             tools\\github\\android_build.yml, upload their own bundle with
             this very script, copied into the build repo; no second uploader).
+            Its pictures go with --graphics or --graphics-only and
+            --graphics-dir (2026-12-31: Grand Heist Zombie Blast).
 --status auto: completed on each track, and where Play allows only a draft
             (an app never published: "Only releases with status draft may
             be created on draft app") a draft there instead. A track Play
@@ -236,8 +238,9 @@ def main():
         args.graphics = True
 
     if args.package:
-        if not args.bundle or args.graphics:
-            print("STOP: --package goes with --bundle, and without --graphics.")
+        if not (args.bundle or args.graphics_only) or (args.graphics and not args.graphics_dir):
+            print("STOP: --package goes with --bundle or --graphics-only, and "
+                  "pictures with --graphics-dir.")
             return 1
         folder, name, pkg = None, args.title or args.package, args.package
         title = args.title or args.package

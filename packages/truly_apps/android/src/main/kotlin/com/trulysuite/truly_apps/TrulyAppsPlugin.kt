@@ -32,6 +32,7 @@ import java.util.concurrent.Executors
  *                    `phoneAndMessaging` -> the ids of the phone's own two
  *                    (2026-12-31, A Truly Suite Launcher);
  *                    `settingsApp` -> the id of its Settings app, or null.
+ *                    `mapsApp` -> the id of the maps app it came with, or null.
  *
  * Needs no permission: the ids it may see are in its manifest's <queries>.
  * `launchable` sees other apps only where the app itself names the launcher
@@ -75,6 +76,7 @@ class TrulyAppsPlugin : FlutterPlugin {
                         Intent(android.provider.Settings.ACTION_SETTINGS)
                             .resolveActivity(app.packageManager)?.packageName
                     }
+                    "mapsApp" -> read(result) { mapsApp(app) }
                     // The default texting app's package, or null (2026-10-27).
                     "defaultSms" -> result.success(
                         try { android.provider.Telephony.Sms.getDefaultSmsPackage(app) } catch (e: Exception) { null },
@@ -154,12 +156,25 @@ class TrulyAppsPlugin : FlutterPlugin {
      */
     private fun phoneAndMessaging(context: Context): List<String> {
         val telecom = context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
-        val phone = notOurs(telecom?.defaultDialerPackage)
-            ?: if (android.os.Build.VERSION.SDK_INT >= 29) notOurs(telecom?.systemDialerPackage) else null
-        val texts = notOurs(android.provider.Telephony.Sms.getDefaultSmsPackage(context))
-            ?: MESSAGES.firstOrNull { launchIntent(context, it) != null }
+        // One switched off in the phone's settings does not open.
+        fun opens(id: String?) = id?.takeIf { launchIntent(context, it) != null }
+        val calls = telecom?.defaultDialerPackage
+        val phone = opens(notOurs(calls))
+            ?: (if (android.os.Build.VERSION.SDK_INT >= 29) opens(notOurs(telecom?.systemDialerPackage)) else null)
+            ?: opens(calls)
+        val sms = android.provider.Telephony.Sms.getDefaultSmsPackage(context)
+        val texts = opens(notOurs(sms)) ?: MESSAGES.firstOrNull { opens(it) != null } ?: opens(sms)
         return listOfNotNull(phone, texts).distinct()
     }
+
+    /** One that came with the phone and is switched on, by "show a place". */
+    private fun mapsApp(context: Context): String? =
+        context.packageManager
+            .queryIntentActivities(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=maps")), 0)
+            .map { it.activityInfo }
+            .filter { it.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0 }
+            .firstOrNull { launchIntent(context, it.packageName) != null }
+            ?.packageName
 
     private fun notOurs(id: String?): String? = id?.takeUnless { it.startsWith("com.trulysuite.") }
 
